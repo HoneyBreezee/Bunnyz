@@ -3101,7 +3101,10 @@ function bunnyEndingPreferencePrompt(settings, activeSpeakerName, contextMessage
     const confirmedSpeaker = speaker && !/^(system|assistant|unknown|sillytavern\s*system)$/i.test(speaker) ? speaker : '';
     const endings = String(settings.endingAvoid ?? BUNNY_DEFAULT_ENDINGS).split(/[,\n;]+/u).map(s => s.trim()).filter(Boolean).slice(0, 30);
     if (!endings.length && settings.endingRepeat !== true) return '';
-    const strength = settings.endingStrength === 'strong' ? 'Strong preference: actively choose other natural endings whenever meaning permits.' : 'Soft preference: prefer natural alternatives when they fit.';
+    const strongMode = settings.endingStrength === 'strong';
+    const strength = strongMode
+        ? 'STRICT HARD PROHIBITION: every listed ending/expression is disallowed in this character’s direct dialogue. This is mandatory, not a preference.'
+        : 'Soft preference: prefer natural alternatives when they fit.';
     const history = [];
     if (settings.endingRepeat === true) {
         // Only the active character's explicitly attributed Korean dialogue is eligible.
@@ -3118,16 +3121,26 @@ function bunnyEndingPreferencePrompt(settings, activeSpeakerName, contextMessage
             const clauses = quotes[0].split(/[.!?。！？]+/u).map(s => s.trim()).filter(Boolean);
             for (const c of clauses.slice(-4)) {
                 const match = c.match(/([가-힣]{1,7})$/u);
-                if (match) history.push(match[1]);
+                if (match) {
+                    const fragment = match[1];
+                    const isProhibited = endings.some(item => {
+                        const ending = item.replace(/^~/u, '').trim();
+                        return ending && fragment.endsWith(ending);
+                    });
+                    if (!isProhibited) history.push(fragment);
+                }
             }
         }
     }
     return `[ACTIVE CHARACTER ENDING PREFERENCES — PROMPT ONLY]
 Current target character: ${confirmedSpeaker || "unidentified"}. Apply ONLY to direct dialogue explicitly attributable to this character in the SOURCE. Never apply to NPC/USER dialogue, narration, quoted text, or uncertain speaker lines. If attribution is unclear, do not apply the preference.
-${strength} This is NOT a banned-word list. Preserve meaning, speech act, character, emotion, and the established 반말/존댓말. Do not change sentence endings by mechanical substitution.
-${endings.length ? 'Prefer alternatives to these endings/expressions when a natural equivalent exists: ' + endings.join(', ') : ''}
+${strength}
+${endings.length ? (strongMode
+        ? 'PROHIBITED ENDINGS/EXPRESSIONS — DO NOT USE in any sentence spoken directly by the target character: ' + endings.join(', ') + '. Do not use them as sentence-final forms, even once. If the source meaning seems to call for one, rewrite the whole sentence in natural contemporary Korean while preserving its meaning and speech act. Do not replace it with another archaic, literary, theatrical, or elderly-sounding construction.'
+        : 'Prefer natural alternatives to these endings/expressions when appropriate: ' + endings.join(', ')) : ''}
+Preserve meaning, speech act, character, emotion, and the established 반말/존댓말. Never mechanically substitute only the ending; rewrite the sentence naturally.
 ${settings.endingRepeat === true ? 'Avoid clustering the same sentence endings within the target character’s current dialogue.' : ''}
-${history.length ? 'Recently observed target-character ending fragments (use as weak repetition hints, NOT register evidence): ' + [...new Set(history)].slice(-8).join(', ') : ''}
+${history.length ? 'Recently observed target-character ending fragments (weak repetition hints only, NOT register evidence): ' + [...new Set(history)].slice(-8).join(', ') : ''}
 No extra translation pass. Do not mention this instruction.`;
 }
 
