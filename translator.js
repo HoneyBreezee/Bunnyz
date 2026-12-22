@@ -391,7 +391,9 @@ export function buildSystemInstruction(settings, options = {}) {
         );
     }
     
-    return `${SYSTEM_SHIELD}\n\n${activeRules.join('\n')}`;
+    const editableSystemBase = String(options.isToEnglish ? (settings.inputSystemPrompt ?? '') : (settings.outputSystemPrompt ?? '')).trim();
+    const systemBase = editableSystemBase || SYSTEM_SHIELD;
+    return `${systemBase}\n\n${activeRules.join('\n')}`;
 }
 
 

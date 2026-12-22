@@ -259,8 +259,24 @@ export function setupSettingsPanel(settings, stContext, saveSettingsFn, restoreD
                 <label style="font-size:0.82em; opacity:0.78; margin-top:5px;">대사 지시사항</label>
                 <textarea id="bt-dialogue-prompt" class="text_pole" rows="3" placeholder="따옴표 안 대사에만 적용할 말투·호칭 지시사항">${settings.dialoguePrompt || ''}</textarea>
             </div>
+            <div class="bunny-setting-row" style="border-top:1px solid var(--SmartThemeBorderColor, #666); padding-top:10px; margin-top:8px;">
+                <label>인풋 시스템 기본 프롬프트 (한국어 → 영어)</label>
+                <textarea id="bt-input-system-prompt" class="text_pole" rows="10" spellcheck="false">${settings.inputSystemPrompt || SYSTEM_SHIELD}</textarea>
+                <small style="opacity:0.7;">인풋 번역 API의 시스템 지침 본문입니다. 비워두면 Bunny Translator 기본 시스템 지침을 사용합니다. 번역 방향·언어·문맥에 따른 실행 규칙은 자동으로 뒤에 붙습니다.</small>
+                <label style="margin-top:10px;">아웃풋 시스템 기본 프롬프트 (영어 → 한국어)</label>
+                <textarea id="bt-output-system-prompt" class="text_pole" rows="10" spellcheck="false">${settings.outputSystemPrompt || SYSTEM_SHIELD}</textarea>
+                <small style="opacity:0.7;">아웃풋 번역 API의 시스템 지침 본문입니다. 비워두면 Bunny Translator 기본 시스템 지침을 사용합니다. 번역 방향·언어·문맥에 따른 실행 규칙은 자동으로 뒤에 붙습니다.</small>
+            </div>
+            <div class="bunny-setting-row" style="border-top:1px solid var(--SmartThemeBorderColor, #666); padding-top:10px; margin-top:8px;">
+                <label>인풋 기본 프롬프트 (한국어 → 영어)</label>
+                <textarea id="bt-input-base-prompt" class="text_pole" rows="8" spellcheck="false">${settings.inputBasePrompt || ''}</textarea>
+                <small style="opacity:0.7;">인풋 번역의 내부 기본 지침입니다. 호칭과 문장 속 대상 구분 규칙도 여기서 직접 수정할 수 있습니다.</small>
+                <label style="margin-top:10px;">아웃풋 기본 프롬프트 (영어 → 한국어)</label>
+                <textarea id="bt-output-base-prompt" class="text_pole" rows="5" spellcheck="false">${settings.outputBasePrompt || ''}</textarea>
+                <small style="opacity:0.7;">아웃풋 번역의 내부 기본 지침입니다. 기존 스타일·서술·대사 설정은 별도로 계속 적용됩니다.</small>
+            </div>
             <div class="bunny-setting-row">
-                <label>인풋 번역 프롬프트 (입력창 전용)</label>
+                <label>인풋 추가 지시 (선택 사항)</label>
                 <textarea id="bt-input-user-prompt" class="text_pole" rows="2" placeholder="비워두면 공통 지침과 대사·말투 지침을 사용해요. 캐릭터 프리셋의 영향을 받지 않는 전역 설정입니다.">${settings.inputUserPrompt || ''}</textarea>
             </div>
             <div class="bunny-setting-row">
@@ -310,7 +326,7 @@ export function setupSettingsPanel(settings, stContext, saveSettingsFn, restoreD
     
     // 모든 설정 필드에 자동 저장 연결
     $('#bt-profile, #bt-auto-mode, #bt-non-gemini-fast, #bt-bidirectional, #bt-internal-input, #bt-internal-input-lang, #bt-dialogue-bilingual, #bt-literal-bilingual, #bt-lang, #bt-style, #bt-temperature, #bt-max-tokens, #bt-context-range, #bt-retranslate-strength, #bt-after-edit, #bt-preview-cleanup').on('change', autoSave);
-    $('#bt-key, #bt-model-custom, #bt-common-prompt, #bt-narration-prompt, #bt-dialogue-prompt, #bt-input-user-prompt, #bt-dictionary, #bt-ending-avoid').on('input', autoSave);
+    $('#bt-key, #bt-model-custom, #bt-common-prompt, #bt-narration-prompt, #bt-dialogue-prompt, #bt-input-user-prompt, #bt-input-base-prompt, #bt-output-base-prompt, #bt-dictionary, #bt-ending-avoid').on('input', autoSave);
     $('#bt-ending-strength, #bt-ending-repeat').on('change', autoSave);
 
     $('#bt-non-gemini-fast').on('change', function () {
@@ -413,6 +429,10 @@ export function setupSettingsPanel(settings, stContext, saveSettingsFn, restoreD
     $('#bt-ending-strength').on('change', function () { settings.endingStrength = $(this).val(); saveSettingsFn(); });
     $('#bt-ending-repeat').on('change', function () { settings.endingRepeat = $(this).prop('checked'); saveSettingsFn(); });
     $('#bt-input-user-prompt').on('input', function () { settings.inputUserPrompt = $(this).val(); });
+    $('#bt-input-system-prompt').on('input', function () { settings.inputSystemPrompt = $(this).val(); });
+    $('#bt-output-system-prompt').on('input', function () { settings.outputSystemPrompt = $(this).val(); });
+    $('#bt-input-base-prompt').on('input', function () { settings.inputBasePrompt = $(this).val(); });
+    $('#bt-output-base-prompt').on('input', function () { settings.outputBasePrompt = $(this).val(); });
     
     // 🚨 번역 프롬프트 프리셋 시스템
     const _rebuildPresetDropdown = () => {
@@ -675,6 +695,10 @@ export function collectSettings() {
     const safeInputPromptValue = (inputPromptTextarea.length > 0 && !inputPromptValue && _settingsRef?.inputUserPrompt)
         ? _settingsRef.inputUserPrompt
         : inputPromptValue;
+    const inputSystemPromptValue = $('#bt-input-system-prompt').val();
+    const outputSystemPromptValue = $('#bt-output-system-prompt').val();
+    const inputBasePromptValue = $('#bt-input-base-prompt').val();
+    const outputBasePromptValue = $('#bt-output-base-prompt').val();
     
     return {
         profile: $('#bt-profile').val() ?? _settingsRef?.profile ?? '', customKey: $('#bt-key').val() ?? _settingsRef?.customKey ?? '',
@@ -689,7 +713,7 @@ export function collectSettings() {
         targetLang: $('#bt-lang').val() || _settingsRef?.targetLang || 'Korean', style: $('#bt-style').val() || _settingsRef?.style || 'natural',
         temperature: parseFloat($('#bt-temperature').val()) || _settingsRef?.temperature || 0.3, maxTokens: parseInt($('#bt-max-tokens').val()) || _settingsRef?.maxTokens || 8192,
         contextRange: normalizeContextRange($('#bt-context-range').val(), normalizeContextRange(_settingsRef?.contextRange)),
-        commonPrompt: safeCommonPromptValue, narrationPrompt: safeNarrationPromptValue, dialoguePrompt: safeDialoguePromptValue, userPrompt: '', inputUserPrompt: safeInputPromptValue, dictionary: safeDictValue,
+        commonPrompt: safeCommonPromptValue, narrationPrompt: safeNarrationPromptValue, dialoguePrompt: safeDialoguePromptValue, inputSystemPrompt: inputSystemPromptValue ?? _settingsRef?.inputSystemPrompt ?? '', outputSystemPrompt: outputSystemPromptValue ?? _settingsRef?.outputSystemPrompt ?? '', inputBasePrompt: inputBasePromptValue ?? _settingsRef?.inputBasePrompt ?? '', outputBasePrompt: outputBasePromptValue ?? _settingsRef?.outputBasePrompt ?? '', userPrompt: '', inputUserPrompt: safeInputPromptValue, dictionary: safeDictValue,
         endingAvoid: $('#bt-ending-avoid').val() ?? _settingsRef?.endingAvoid ?? '', endingStrength: $('#bt-ending-strength').val() || _settingsRef?.endingStrength || 'off', endingRepeat: $('#bt-ending-repeat').prop('checked'),
         retranslateStrength: $('#bt-retranslate-strength').val() || _settingsRef?.retranslateStrength || 'normal',
         afterEditMode: $('#bt-after-edit').val() || _settingsRef?.afterEditMode || 'notify',
