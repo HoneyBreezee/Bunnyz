@@ -337,8 +337,8 @@ Write natural target-language prose without weakening fidelity. Keep each speake
 Silently verify completeness, language purity, and formatting, then output only the translation.`;
 
 export function buildSystemInstruction(settings, options = {}) {
-    const dialogueMode = settings.dialogueBilingual || 'off';
-    const literalMode = settings.literalBilingual === 'on';
+    const dialogueMode = options.isToEnglish ? 'off' : (settings.dialogueBilingual || 'off');
+    const literalMode = !options.isToEnglish && settings.literalBilingual === 'on';
     const targetLang = dialogueMode !== 'off'
         ? 'Korean'
         : (options.targetLang || settings.targetLang || 'Korean');
@@ -3157,7 +3157,9 @@ export function assemblePrompt(text, targetLang, isToEnglish, settings, options 
         retryInstruction = '',
         compactFastPrompt = false
     } = options;
-    const bilingualMode = settings.dialogueBilingual || 'off';
+    // Input translation is always a plain one-way translation request.
+    // Output-side bilingual settings must never override Korean -> English.
+    const bilingualMode = isToEnglish ? 'off' : (settings.dialogueBilingual || 'off');
     const commonPrompt = String(settings.commonPrompt || settings.userPrompt || '').trim();
     const narrationPrompt = String(settings.narrationPrompt || '').trim();
     const dialoguePrompt = String(settings.dialoguePrompt || '').trim();
@@ -3166,18 +3168,29 @@ export function assemblePrompt(text, targetLang, isToEnglish, settings, options 
     if (bilingualMode === 'off' && settings.literalBilingual !== 'on' && !structureProtected && (!retryReason || compactFastPrompt) && text.length < 100 && !prevTranslation && contextMessages.length === 0 && (!settings.dictionary || !settings.dictionary.trim()) && !commonPrompt && !narrationPrompt && !dialoguePrompt && !['natural', 'formal', 'informal'].includes(settings.style)) {
         const lang = isToEnglish ? 'English' : targetLang;
         const preset = STYLE_PRESETS[settings.style] || STYLE_PRESETS.natural;
-        const styleHint = settings.style !== 'natural' ? ` Style: ${preset.prompt.split('\n')[0]}` : '';
-        return `${retryReason ? `[RETRY: ${String(retryReason).slice(0, 300)}. Correct that failure; return only the translation.]\n` : ''}${text}\n\n(Translate the above to ${lang}.${styleHint} Reply with ONLY the translation. Keep all formatting exactly.)`;
+        const styleHint = !isToEnglish && settings.style !== 'natural' ? ` Style: ${preset.prompt.split('\n')[0]}` : '';
+        const inputRule = isToEnglish
+            ? ' Preserve every fact, action, name, nickname, joke, and implication exactly. Adapt Korean-specific wording only as needed for natural English; never invent, omit, or substitute content.'
+            : '';
+        return `${retryReason ? `[RETRY: ${String(retryReason).slice(0, 300)}. Correct that failure; return only the translation.]\n` : ''}${text}\n\n(Translate the above to ${lang}.${styleHint}${inputRule} Reply with ONLY the translation. Keep all formatting exactly.)`;
     }
     let parts = [];  // SYSTEM_SHIELD는 Gemini systemInstruction으로 분리됨
     const useLegacyVerboseModePrompt = false;
-    const preset = STYLE_PRESETS[settings.style] || STYLE_PRESETS.natural; parts.push(`[Style: ${preset.prompt}]`);
-    
-    // 🚨 병기 모드 ON이면 지문 번역 방향을 Korean으로 강제 (목표 언어 설정과 무관하게)
-    if (bilingualMode !== 'off') { targetLang = 'Korean'; isToEnglish = false; }
-    
-    if (isToEnglish) { parts.push(`Translate the following into English.`); } else { parts.push(`Translate the following into ${targetLang}.`); }
-    
+    if (isToEnglish) {
+        parts.push(`[INPUT TRANSLATION — STRICT SOURCE FIDELITY]
+Translate the user's Korean input into natural English. Preserve the exact meaning, intent, tone, humor, actions, relationships, and all information in the source.
+Do not paraphrase creatively, embellish, summarize, censor, explain, or rewrite the user's intent.
+Never add, remove, or substitute a name, nickname, title, form of address, object, action, or detail. In particular, transliterate a Korean-written name or nickname into its closest English spelling; do not replace it with a different familiar name or canon nickname. For example, "블랙키" must remain "Blackie" (or the closest spelling supported by the source), never "Paddy".
+Use context only to resolve pronouns and genuine ambiguity. Context must never override the source or introduce information absent from the source.
+Localize only Korean-specific wording that has no natural English equivalent, while preserving its meaning and comedic or emotional effect. Do not translate idioms mechanically if that changes their meaning.
+Return only the English translation.`);
+    } else {
+        const preset = STYLE_PRESETS[settings.style] || STYLE_PRESETS.natural;
+        parts.push(`[Style: ${preset.prompt}]`);
+    }
+
+    // Output-side bilingual mode is disabled for input translation above.
+    if (isToEnglish) { parts.push(`Translate the following into English.`); } else { parts.push(`Translate the following into ${targetLang}.`); }    
     if (structureProtected) {
         parts.push(`
 [PROTECTED STRUCTURE TOKENS - EXACT MATCH REQUIRED]
@@ -3504,7 +3517,7 @@ ${voiceReferences.join('\n')}`);
     }
 
     // 🚨 캐릭터 카드 힌트 주입 (RP 배경/성격 컨텍스트)
-    if (characterHints && !compactFastPrompt) {
+    if (!isToEnglish && characterHints && !compactFastPrompt) {
         parts.push(`\n[Character Background - Use as reference for tone/setting consistency. Do NOT translate this:]\n${characterHints}`);
     }
     
@@ -3512,19 +3525,15 @@ ${voiceReferences.join('\n')}`);
         // 🚨 v1.1.6 (M-1): 인풋(→English) 번역 전용 계약 — 문맥 유출 차단.
         // 문맥에 페르소나 이름이 반복되면 모델이 호칭을 추가하거나 입력을 문맥에
         // 맞춰 의역하는 문제가 제보됨. 문맥 섹션 바로 앞에 배치해 직접 통제한다.
-        if (isToEnglish) {
-            parts.push(`\n[INPUT TRANSLATION CONTRACT]
-This is the user's OWN line to send. Translate ONLY the given text, word-for-word faithful.
-NEVER add names, addressees, vocatives, or any word not present in the source.
-NEVER rephrase the input to "fit" the story context. Context below is for register and pronoun reference ONLY.`);
-        }
         if (compactFastPrompt) {
             const previous = contextMessages.at(-1);
             const previousText = typeof previous === 'object' ? previous.text : previous;
             parts.push(`\n[Brief reference — pronouns only, never translate or copy]\n${clipPromptText(previousText || '', 240)}`);
         }
         if (!compactFastPrompt) {
-            parts.push('\n[Context - Previous messages for reference. Use for plot, referents, relationships, and independently established speech levels ONLY. Previous Korean translations may be flawed: do not imitate their archaic endings, phrasing, or unnatural rhythm. Identify each quoted speaker within the source rather than assuming the message author speaks every quote. Do NOT translate these:]');
+            parts.push(isToEnglish
+                ? '\n[CONTEXT — REFERENCE ONLY. Do not translate or copy this text. Use it solely to resolve pronouns or ambiguity that cannot be resolved from the source. Never add names, actions, details, or implications from context that are absent from the source.]'
+                : '\n[Context - Previous messages for reference. Use for plot, referents, relationships, and independently established speech levels ONLY. Previous Korean translations may be flawed: do not imitate their archaic endings, phrasing, or unnatural rhythm. Identify each quoted speaker within the source rather than assuming the message author speaks every quote. Do NOT translate these:]');
             contextMessages.forEach((msg, i) => {
                 const offset = contextMessages.length - i;
                 const speaker = typeof msg === 'object' ? msg.speaker : 'Unknown';
