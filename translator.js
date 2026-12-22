@@ -3165,7 +3165,7 @@ export function assemblePrompt(text, targetLang, isToEnglish, settings, options 
     const dialoguePrompt = String(settings.dialoguePrompt || '').trim();
     
     // 🚨 병기 모드 ON이면 짧은 텍스트도 풀 프롬프트 경로 강제 사용
-    if (bilingualMode === 'off' && settings.literalBilingual !== 'on' && !structureProtected && (!retryReason || compactFastPrompt) && text.length < 100 && !prevTranslation && contextMessages.length === 0 && (!settings.dictionary || !settings.dictionary.trim()) && !commonPrompt && !narrationPrompt && !dialoguePrompt && !['natural', 'formal', 'informal'].includes(settings.style)) {
+    if (bilingualMode === 'off' && settings.literalBilingual !== 'on' && !structureProtected && (!retryReason || compactFastPrompt) && text.length < 100 && !prevTranslation && contextMessages.length === 0 && (!settings.dictionary || !settings.dictionary.trim()) && !commonPrompt && !narrationPrompt && !dialoguePrompt && !settings.inputBasePrompt && !settings.outputBasePrompt && !['natural', 'formal', 'informal'].includes(settings.style)) {
         const lang = isToEnglish ? 'English' : targetLang;
         const preset = STYLE_PRESETS[settings.style] || STYLE_PRESETS.natural;
         const styleHint = !isToEnglish && settings.style !== 'natural' ? ` Style: ${preset.prompt.split('\n')[0]}` : '';
@@ -3177,14 +3177,21 @@ export function assemblePrompt(text, targetLang, isToEnglish, settings, options 
     let parts = [];  // SYSTEM_SHIELD는 Gemini systemInstruction으로 분리됨
     const useLegacyVerboseModePrompt = false;
     if (isToEnglish) {
-        parts.push(`[INPUT TRANSLATION — STRICT SOURCE FIDELITY]
+        const inputBasePrompt = String(settings.inputBasePrompt || `[INPUT TRANSLATION — STRICT SOURCE FIDELITY]
 Translate the user's Korean input into natural English. Preserve the exact meaning, intent, tone, humor, actions, relationships, and all information in the source.
-Do not paraphrase creatively, embellish, summarize, censor, explain, or rewrite the user's intent.
-Never add, remove, or substitute a name, nickname, title, form of address, object, action, or detail. In particular, transliterate a Korean-written name or nickname into its closest English spelling; do not replace it with a different familiar name or canon nickname. For example, "블랙키" must remain "Blackie" (or the closest spelling supported by the source), never "Paddy".
-Use context only to resolve pronouns and genuine ambiguity. Context must never override the source or introduce information absent from the source.
+Do not creatively paraphrase, embellish, summarize, censor, explain, or rewrite the user's intent.
+Never add, remove, or substitute names, nicknames, titles, forms of address, objects, actions, or details. Transliterate Korean-written names and nicknames into their closest English spelling; never replace them with a different familiar name or canon nickname. For example, "블랙키" must remain "Blackie", never "Paddy".
+Distinguish the person being addressed from the subject being discussed. A vocative name such as "블래키…!" identifies the listener, but does not make that listener the subject of the following sentence. Resolve omitted Korean subjects and pronouns from the full source and context. Do not turn a third-person reference into "you" merely because the sentence addresses someone else.
+Use context only to resolve pronouns and genuine ambiguity. Context must never override the source or introduce information absent from it.
 Localize only Korean-specific wording that has no natural English equivalent, while preserving its meaning and comedic or emotional effect. Do not translate idioms mechanically if that changes their meaning.
-Return only the English translation.`);
+Return only the English translation.`).trim();
+        if (inputBasePrompt) parts.push(inputBasePrompt);
     } else {
+        const outputBasePrompt = String(settings.outputBasePrompt || `[OUTPUT TRANSLATION — CORE FIDELITY]
+Translate the source faithfully into the target language while producing natural, fluent prose.
+Preserve all facts, actions, names, nicknames, relationships, speaker identities, addressees, tone, humor, implications, and formatting. Do not invent, omit, summarize, embellish, or change who is speaking, being addressed, or being discussed.
+Use the surrounding context to resolve genuine ambiguity, not to add events or details that are absent from the source.`).trim();
+        if (outputBasePrompt) parts.push(outputBasePrompt);
         const preset = STYLE_PRESETS[settings.style] || STYLE_PRESETS.natural;
         parts.push(`[Style: ${preset.prompt}]`);
     }
