@@ -262,10 +262,10 @@ export function setupSettingsPanel(settings, stContext, saveSettingsFn, restoreD
             <div class="bunny-setting-row" style="border-top:1px solid var(--SmartThemeBorderColor, #666); padding-top:10px; margin-top:8px;">
                 <label>인풋 시스템 기본 프롬프트 (한국어 → 영어)</label>
                 <textarea id="bt-input-system-prompt" class="text_pole" rows="10" spellcheck="false">${settings.inputSystemPrompt || SYSTEM_SHIELD}</textarea>
-                <small style="opacity:0.7;">인풋 번역 API의 시스템 지침 본문입니다. 비워두면 Bunny Translator 기본 시스템 지침을 사용합니다. 번역 방향·언어·문맥에 따른 실행 규칙은 자동으로 뒤에 붙습니다.</small>
+                <small style="opacity:0.7;">인풋 번역에 사용하는 전체 기본 시스템 지침입니다. 직접 수정해도 번역 실행·출력 보호 규칙은 별도의 고정 지침으로 계속 적용됩니다.</small>
                 <label style="margin-top:10px;">아웃풋 시스템 기본 프롬프트 (영어 → 한국어)</label>
                 <textarea id="bt-output-system-prompt" class="text_pole" rows="10" spellcheck="false">${settings.outputSystemPrompt || SYSTEM_SHIELD}</textarea>
-                <small style="opacity:0.7;">아웃풋 번역 API의 시스템 지침 본문입니다. 비워두면 Bunny Translator 기본 시스템 지침을 사용합니다. 번역 방향·언어·문맥에 따른 실행 규칙은 자동으로 뒤에 붙습니다.</small>
+                <small style="opacity:0.7;">아웃풋 번역에 사용하는 전체 기본 시스템 지침입니다. 직접 수정해도 번역 실행·출력 보호 규칙은 별도의 고정 지침으로 계속 적용됩니다.</small>
             </div>
             <div class="bunny-setting-row" style="border-top:1px solid var(--SmartThemeBorderColor, #666); padding-top:10px; margin-top:8px;">
                 <label>인풋 기본 프롬프트 (한국어 → 영어)</label>
@@ -326,7 +326,7 @@ export function setupSettingsPanel(settings, stContext, saveSettingsFn, restoreD
     
     // 모든 설정 필드에 자동 저장 연결
     $('#bt-profile, #bt-auto-mode, #bt-non-gemini-fast, #bt-bidirectional, #bt-internal-input, #bt-internal-input-lang, #bt-dialogue-bilingual, #bt-literal-bilingual, #bt-lang, #bt-style, #bt-temperature, #bt-max-tokens, #bt-context-range, #bt-retranslate-strength, #bt-after-edit, #bt-preview-cleanup').on('change', autoSave);
-    $('#bt-key, #bt-model-custom, #bt-common-prompt, #bt-narration-prompt, #bt-dialogue-prompt, #bt-input-user-prompt, #bt-input-base-prompt, #bt-output-base-prompt, #bt-dictionary, #bt-ending-avoid').on('input', autoSave);
+    $('#bt-key, #bt-model-custom, #bt-common-prompt, #bt-narration-prompt, #bt-dialogue-prompt, #bt-input-user-prompt, #bt-input-system-prompt, #bt-output-system-prompt, #bt-input-base-prompt, #bt-output-base-prompt, #bt-dictionary, #bt-ending-avoid').on('input', autoSave);
     $('#bt-ending-strength, #bt-ending-repeat').on('change', autoSave);
 
     $('#bt-non-gemini-fast').on('change', function () {
